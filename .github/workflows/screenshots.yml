@@ -1,0 +1,85 @@
+name: Browser screenshots
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.html"
+      - "**/*.css"
+      - "**/*.js"
+      - ".github/workflows/screenshots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright
+        run: |
+          npm install --prefix /tmp/playwright playwright
+          /tmp/playwright/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Capture desktop and mobile screenshots
+        env:
+          NODE_PATH: /tmp/playwright/node_modules
+        run: |
+          mkdir -p screenshots
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/site-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --silent --fail http://127.0.0.1:4173/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node <<'NODE'
+          const { chromium } = require("playwright");
+
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const page = await browser.newPage({
+              viewport: { width: 1440, height: 1000 },
+              deviceScaleFactor: 1
+            });
+            await page.goto("http://127.0.0.1:4173/index.html", {
+              waitUntil: "domcontentloaded",
+              timeout: 30000
+            });
+            const reduceMotion = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}";
+            await page.addStyleTag({ content: reduceMotion });
+            await page.screenshot({ path: "screenshots/home-desktop.png", fullPage: true });
+
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+            await page.addStyleTag({ content: reduceMotion });
+            await page.screenshot({ path: "screenshots/home-mobile.png", fullPage: true });
+            await browser.close();
+          })().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Commit screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add screenshots/*.png
+          if git diff --cached --quiet; then
+            echo "Screenshots are already up to date."
+            exit 0
+          fi
+          git commit -m "Add browser screenshots"
+          git push origin main
