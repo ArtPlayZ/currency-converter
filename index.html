@@ -88,6 +88,21 @@ button{
   color:var(--mute);white-space:pre-wrap;max-height:220px;overflow:auto;
 }
 .tests-show{display:block !important}
+
+@media(max-width:420px){
+  body{padding:14px;align-items:flex-start}
+  .app{padding:18px;border-radius:17px;margin:auto 0}
+  .row{grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);gap:7px}
+  .row>div{min-width:0}
+  select{min-width:0;padding:12px 8px;font-size:14px}
+  .swap{width:36px;height:40px}
+  .out{padding:15px;align-items:flex-start;flex-direction:column}
+  .res{font-size:clamp(22px,7vw,28px)}
+  .rate{text-align:left;white-space:normal}
+  .btn-row{flex-direction:column}
+  .btn-row button{width:100%}
+  .foot{gap:8px;flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
