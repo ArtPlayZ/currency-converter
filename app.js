@@ -25,6 +25,77 @@
     sel.appendChild(frag);
   }
 
+
+  function setupCurrencyPicker(){
+    var picker = $('picker'), search = $('currency-search'), list = $('currency-list');
+    var items = $('virtual-items'), top = $('virtual-top'), bottom = $('virtual-bottom');
+    var count = $('picker-count'), activeSelect = null, filtered = [], all = [];
+    var rowHeight = 56, overscan = 4;
+    all = Object.keys(RATES).sort(function(a,b){
+      return (CURRENCY_NAMES[a] || a).localeCompare(CURRENCY_NAMES[b] || b, 'ru');
+    });
+    function label(code){ return code + ' — ' + (CURRENCY_NAMES[code] || code); }
+    function syncLabels(){
+      $('from-label').textContent = label(fromEl.value);
+      $('to-label').textContent = label(toEl.value);
+      $('from-trigger').setAttribute('aria-label','Валюта отправления: '+label(fromEl.value));
+      $('to-trigger').setAttribute('aria-label','Валюта получения: '+label(toEl.value));
+    }
+    function draw(){
+      var height = list.clientHeight || 400;
+      var start = Math.max(0, Math.floor(list.scrollTop / rowHeight) - overscan);
+      var visible = Math.ceil(height / rowHeight) + overscan * 2;
+      var end = Math.min(filtered.length, start + visible);
+      top.style.height = (start * rowHeight) + 'px';
+      bottom.style.height = ((filtered.length - end) * rowHeight) + 'px';
+      var fragment = document.createDocumentFragment();
+      for(var i=start;i<end;i++){
+        var code = filtered[i], button = document.createElement('button');
+        button.type = 'button'; button.className = 'currency-option';
+        button.dataset.code = code; button.setAttribute('role','option');
+        button.setAttribute('aria-selected',String(activeSelect && activeSelect.value === code));
+        var name = document.createElement('span'); name.textContent = label(code);
+        var mark = document.createElement('small'); mark.textContent = activeSelect && activeSelect.value === code ? 'Выбрано' : code;
+        button.appendChild(name); button.appendChild(mark); fragment.appendChild(button);
+      }
+      items.replaceChildren(fragment);
+      count.textContent = filtered.length + ' валют · отображается только видимая часть списка';
+    }
+    function open(select){
+      activeSelect = select; search.value = ''; filtered = all.slice(); list.scrollTop = 0;
+      picker.hidden = false; document.body.style.overflow = 'hidden';
+      $('picker-title').textContent = select === fromEl ? 'Валюта отправления' : 'Валюта получения';
+      draw(); search.focus();
+    }
+    function close(){
+      picker.hidden = true; document.body.style.overflow = '';
+      activeSelect = null;
+    }
+    $('from-trigger').addEventListener('click',function(){open(fromEl);});
+    $('to-trigger').addEventListener('click',function(){open(toEl);});
+    $('picker-close').addEventListener('click',close);
+    picker.addEventListener('click',function(e){if(e.target === picker) close();});
+    search.addEventListener('input',function(){
+      var q = search.value.trim().toLocaleLowerCase('ru');
+      filtered = all.filter(function(code){
+        return code.toLowerCase().includes(q) || (CURRENCY_NAMES[code] || '').toLocaleLowerCase('ru').includes(q);
+      });
+      list.scrollTop = 0; draw();
+    });
+    list.addEventListener('scroll',draw,{passive:true});
+    items.addEventListener('click',function(e){
+      var button = e.target.closest('button[data-code]');
+      if(!button || !activeSelect) return;
+      activeSelect.value = button.dataset.code;
+      activeSelect.dispatchEvent(new Event('change',{bubbles:true}));
+      syncLabels(); close();
+    });
+    document.addEventListener('keydown',function(e){if(e.key === 'Escape' && !picker.hidden) close();});
+    fromEl.addEventListener('change',syncLabels);
+    toEl.addEventListener('change',syncLabels);
+    syncLabels();
+  }
+
   function render(){
     try {
       var raw = String(amtEl.value).trim();
@@ -92,6 +163,7 @@
 
     fillSelect(fromEl, DEFAULT_FROM);
     fillSelect(toEl, DEFAULT_TO);
+    setupCurrencyPicker();
 
     fromEl.addEventListener('change', render);
     toEl.addEventListener('change', render);
