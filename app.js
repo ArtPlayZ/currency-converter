@@ -63,12 +63,12 @@
     }
     function open(select){
       activeSelect = select; search.value = ''; filtered = all.slice(); list.scrollTop = 0;
-      picker.hidden = false; document.body.style.overflow = 'hidden';
+      picker.hidden = false; picker.style.display = 'grid'; document.body.style.overflow = 'hidden';
       $('picker-title').textContent = select === fromEl ? 'Валюта отправления' : 'Валюта получения';
       draw(); search.focus();
     }
     function close(){
-      picker.hidden = true; document.body.style.overflow = '';
+      picker.hidden = true; picker.style.display = 'none'; document.body.style.overflow = '';
       activeSelect = null;
     }
     $('from-trigger').addEventListener('click',function(){open(fromEl);});
